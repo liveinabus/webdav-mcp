@@ -91,7 +91,7 @@ test("MKCOL and MOVE target the configured root and prohibit destination overwri
   });
   await f.client.createFolder("Research");
   await f.client.move("source.md", "Research/target.md", '"v2"');
-  await assert.rejects(f.client.move("source.md", "exists.md"), transportError("CONFLICT", 412));
+  await assert.rejects(f.client.move("source.md", "exists.md", '"v2"' ), transportError("CONFLICT", 412));
   assert.equal(f.requests[0].path, "/dav/vault/Research/");
   assert.equal(f.requests[1].headers.destination, MOCK_ORIGIN + "/dav/vault/Research/target.md");
   assert.equal(f.requests[1].headers.overwrite, "F");
@@ -105,8 +105,8 @@ test("unsafe paths, empty root mutations, same-target move and invalid depth nev
   for (const action of [
     () => client.get("../other.md"), () => client.get("https://evil.invalid/file.md"),
     () => client.create("", utf8("x")), () => client.createFolder("/"),
-    () => client.move("a.md", "../out.md"), () => client.move("../a.md", "b.md"),
-    () => client.move("a.md", "a.md"), () => client.propfind(null, 2 as 1),
+    () => client.move("a.md", "../out.md", '"v1"'), () => client.move("../a.md", "b.md", '"v1"'),
+    () => client.move("a.md", "a.md", '"v1"'), () => client.propfind(null, 2 as 1),
   ]) assert.throws(action);
   assert.equal(calls, 0);
 });
@@ -197,7 +197,7 @@ for (const [status, code] of [
 test("unexpected create/update/move statuses fail closed", async () => {
   const client = new WebDavTransport(base, async () => new Response(null, {status:204}));
   await assert.rejects(client.create("note.md", utf8("x")), transportError("UNEXPECTED_STATUS", 204));
-  await assert.rejects(client.move("a.md", "b.md"), transportError("UNEXPECTED_STATUS", 204));
+  await assert.rejects(client.move("a.md", "b.md", '"v1"'), transportError("UNEXPECTED_STATUS", 204));
   const wrong = new WebDavTransport(base, async () => new Response(null, {status:201}));
   await assert.rejects(wrong.update("note.md", utf8("x"), '"v1"'), transportError("UNEXPECTED_STATUS", 201));
 });
@@ -271,4 +271,9 @@ test("oversized explicit content type is rejected rather than treated as absent"
   const client = new WebDavTransport(base, async () =>
     new Response("data", {headers:{"Content-Type":"text/html; x="+"x".repeat(513)}}));
   await assert.rejects(client.get("file.md"), transportError("INVALID_RESPONSE", 200));
+});
+
+test("MOVE rejects missing source ETag at the transport boundary", () => {
+  const client = new WebDavTransport(base, async () => { assert.fail("must not fetch"); });
+  assert.throws(() => client.move("a.md", "b.md", undefined as unknown as string), transportError("INVALID_REQUEST"));
 });
