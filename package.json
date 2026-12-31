@@ -9,5 +9,8 @@
   },
   "scripts": {
     "test": "node --test tests/*.test.ts"
+  },
+  "dependencies": {
+    "saxes": "6.0.0"
   }
 }
