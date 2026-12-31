@@ -6,7 +6,7 @@ export type TransportErrorCode =
   | "INVALID_CONFIG" | "INVALID_REQUEST" | "REQUEST_TOO_LARGE" | "RESPONSE_TOO_LARGE"
   | "AUTHENTICATION_FAILED" | "ACCESS_DENIED" | "NOT_FOUND" | "CONFLICT"
   | "LOCKED" | "RATE_LIMITED" | "METHOD_UNSUPPORTED" | "REDIRECT_BLOCKED"
-  | "TIMEOUT" | "NETWORK_ERROR" | "UPSTREAM_ERROR" | "UNEXPECTED_STATUS";
+  | "TIMEOUT" | "NETWORK_ERROR" | "UPSTREAM_ERROR" | "UNEXPECTED_STATUS" | "INVALID_RESPONSE";
 
 export class TransportError extends Error {
   readonly code: TransportErrorCode;
@@ -62,14 +62,14 @@ function basicAuth(username: string, password: string): string {
   return "Basic " + btoa(String.fromCharCode(...bytes));
 }
 
-function validEtag(value: unknown): value is string {
+export function isValidEtag(value: unknown): value is string {
   return typeof value === "string" && value.length <= 512 &&
     /^(?:W\/)?"[\x21\x23-\x7e\x80-\xff]*"$/u.test(value) &&
     !/[\r\n]/u.test(value);
 }
 
 function strongEtag(value: string): string {
-  if (!validEtag(value) || value.startsWith("W/")) {
+  if (!isValidEtag(value) || value.startsWith("W/")) {
     throw new TransportError("INVALID_REQUEST");
   }
   return value;
@@ -146,6 +146,10 @@ export class WebDavTransport {
     this.#maxResponseBytes = limit(config.maxResponseBytes, 4 * 1024 * 1024, 16 * 1024 * 1024);
   }
 
+  relativePathFromHref(href: string): string {
+    return this.#policy.relativePathFromHref(href);
+  }
+
   propfind(path: string | null, depth: 0 | 1, collection = false): Promise<DavResponse> {
     if (depth !== 0 && depth !== 1) throw new TransportError("INVALID_REQUEST");
     return this.#request("PROPFIND",
@@ -214,11 +218,14 @@ export class WebDavTransport {
       if (controller.signal.aborted) throw new TransportError("TIMEOUT");
       const tag = response.headers.get("etag");
       const type = response.headers.get("content-type");
+      if (type !== null && (!type || type.length > 512 || /[\x00-\x1f\x7f-\x9f]/u.test(type))) {
+        throw new TransportError("INVALID_RESPONSE", response.status);
+      }
       return {
         status: response.status,
         body: bytes,
-        etag: validEtag(tag) ? tag : null,
-        contentType: type && type.length <= 512 ? type : null,
+        etag: isValidEtag(tag) ? tag : null,
+        contentType: type,
       };
     } catch (error) {
       if (controller.signal.aborted) throw new TransportError("TIMEOUT");

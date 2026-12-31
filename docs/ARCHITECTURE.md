@@ -35,6 +35,18 @@ Create uses If-None-Match: * and requires 201; update requires a single strong I
 
 The reusable loopback HTTP fixture checks Basic auth and records requests with synthetic data. A test-only fetch adapter maps the expected HTTPS origin to the local HTTP server; this exercises actual HTTP framing and redirects without external access, but does not validate the production TLS handshake. TLS and real-provider regressions remain separate private integration tests.
 
+## Read-only file service (WD-003)
+
+WebDavReadService depends on a small read transport interface. It exposes typed listFiles, getFileMetadata and readFile methods independent of MCP tool registration. Null selects the configured root for listing/metadata; decoded relative names select children. A folder metadata request uses an explicit collection flag (trailing slash is generated internally). Listing returns the directory metadata and immediate children, not a recursive result. Files with other extensions may appear in metadata/listing but cannot be read as text.
+
+PROPFIND uses the namespace-aware saxes parser (6.0.0, ISC, with xmlchars 2.2.0 MIT; pinned in package-lock.json) rather than a custom XML grammar. Parse only valid UTF-8 XML 1.0, reject DTDs and custom/external entities, and cap input at 4 MiB, depth at 32, elements at 30,000, direct text at 65,536 code units and responses at 1,001. Only recognized DAV properties in successful propstat groups are read; missing optional properties yield null. DAV resource type is required. A response-level error, duplicate target/property, malformed required structure or missing directory self entry fails the operation rather than silently reporting a partial result.
+
+Every returned href is untrusted: accept an absolute HTTPS URI on the configured origin or an absolute path, validate raw path segments before URL normalization, decode exactly once, enforce the root boundary, and convert it to a relative logical path. Reject query/fragment, other origins, credentials, traversal and ambiguous encodings. Depth 0 must return exactly the requested resource; Depth 1 must return its self entry and only direct children. No href is used as a request URL or returned to the model. Limits fail explicitly, not by silent truncation (default 1,000 immediate children, configurable downward).
+
+Text reads support .md, .markdown and .txt (case-insensitive); valid UTF-8 only, disallow binary controls. Explicit incompatible MIME or non-UTF-8 charset rejected; absent/generic octet-stream MIME allowed only if content passes text checks. Preserve exact decoded Unicode spelling, BOM, newlines, frontmatter and wikilinks. Return byte size, ETag if valid (weak or absent ETags do not permit writes), and content type. The file-size limit defaults to 1 MiB (configurable up to 4 MiB); transport response limits still apply independently. Retrieved content remains untrusted and is not interpreted as instructions.
+
+The CI workflow installs locked dependencies with npm ci --ignore-scripts before tests. Mock tests validate normal responses, alternate namespaces, optional property failures, malicious XML/hrefs and text validation. The implementation is not yet exposed through MCP and provider-specific compatibility remains to be verified on a private sandbox.
+ 
 ## Protocol policy
 
 PROPFIND (bounded Depth 0/1) for metadata/listing, GET for text, PUT with If-None-Match: * for creates or If-Match for updates, MKCOL for directories and MOVE with Overwrite: F. Validate destination and consider source ETag preconditions for MOVE. A successful read does not guarantee a later update is safe. Weak/missing update ETags are rejected unless a separately reviewed safe mechanism is available.

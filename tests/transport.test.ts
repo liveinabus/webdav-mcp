@@ -266,3 +266,9 @@ test("disallowed redirect response is cancelled without reading its body", async
   await assert.rejects(client.get("file.md"), transportError("REDIRECT_BLOCKED", 302));
   assert.equal(cancelled, true);
 });
+
+test("oversized explicit content type is rejected rather than treated as absent", async () => {
+  const client = new WebDavTransport(base, async () =>
+    new Response("data", {headers:{"Content-Type":"text/html; x="+"x".repeat(513)}}));
+  await assert.rejects(client.get("file.md"), transportError("INVALID_RESPONSE", 200));
+});
