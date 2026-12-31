@@ -31,7 +31,7 @@ Basic authentication is created privately from configured username and password 
 
 Defaults: 15 second request deadline covering headers and body, 1 MiB maximum request body and 4 MiB maximum response body. Administrator-configurable hard ceilings are 120 seconds and 16 MiB respectively. These are transport safety limits, not yet final file or search limits. Responses are checked using declared and streaming lengths, including decoded body size. Only bounded raw response bytes, status, content type and a syntactically valid ETag are returned. Error status codes map to fixed errors without leaking response bodies or network exception details.
 
-Create uses If-None-Match: * and requires 201; update requires a single strong If-Match ETag and 200/204; MOVE uses Overwrite: F and requires 201 (an optional strong source ETag may also be sent). Unexpected success statuses fail closed rather than being reported as success. A rejected or timed-out mutation may still have been processed by the remote server, and an incompatible provider could ignore conditions; the file service must reconcile uncertain outcomes without blind retries and provider-specific integration tests are mandatory. The MOVE source ETag requirement and folder collision semantics will be finalized in WD-004. XML parsing, text validation, href containment, metadata semantics and MCP caller authorization are not implemented by this transport.
+Create uses If-None-Match: * and requires 201; update requires a single strong If-Match ETag and 200/204; MOVE requires both Overwrite: F and a strong source If-Match ETag, and requires 201. Unexpected success statuses fail closed rather than being reported as success. A rejected or timed-out mutation may still have been processed by the remote server, and an incompatible provider could ignore conditions; the file service must reconcile uncertain outcomes without blind retries and provider-specific integration tests are mandatory. XML parsing, text validation, href containment, metadata semantics and MCP caller authorization are not implemented by this transport.
 
 The reusable loopback HTTP fixture checks Basic auth and records requests with synthetic data. A test-only fetch adapter maps the expected HTTPS origin to the local HTTP server; this exercises actual HTTP framing and redirects without external access, but does not validate the production TLS handshake. TLS and real-provider regressions remain separate private integration tests.
 
@@ -47,9 +47,30 @@ Text reads support .md, .markdown and .txt (case-insensitive); valid UTF-8 only,
 
 The CI workflow installs locked dependencies with npm ci --ignore-scripts before tests. Mock tests validate normal responses, alternate namespaces, optional property failures, malicious XML/hrefs and text validation. The implementation is not yet exposed through MCP and provider-specific compatibility remains to be verified on a private sandbox.
  
+## Conditional file-writing service (WD-004)
+
+WebDavWriteService exposes createFile, updateFile, createFolder and moveFile with the same transport and text policy as read operations. No DELETE, recursive folder creation or folder move. Both source and destination paths must be nonempty root-relative child paths, validated before network activity; move accepts only supported text file extensions and rejects identical paths.
+
+| Operation | Request / preconditions | Acknowledged result |
+| --- | --- | --- |
+| Create file | PUT, If-None-Match: * | 201; never substitute update on conflict |
+| Update file | PUT, exactly one caller-supplied strong If-Match ETag | 200 or 204; missing file never becomes create |
+| Create folder | MKCOL, explicit parent must exist | 201; 405 is reported as folder creation rejected (may be an existing resource or unsupported method) |
+| Move file | MOVE, Overwrite: F and exactly one caller-supplied strong source If-Match ETag | 201; destination must not exist |
+
+Update and move first read validated Depth 0 metadata (resource type must be file, bounded size, compatible MIME, any strong metadata ETag must match) and GET the current bounded UTF-8 text. The current strong GET ETag must match the caller's supplied version. Missing/weak current ETags fail closed. This preflight protects against replacing or moving e.g. a binary file or a directory named with a text extension. It is not an atomic lock: the final mutation still includes the original conditional header and provider support must be tested. Create does not issue a check-then-write request. MKCOL never creates missing ancestors implicitly. The service does not expose deletion.
+
+Text writes validate the same .md/.markdown/.txt extensions, Unicode/control policy, and byte-based size limit as reads. Encode exact UTF-8 without BOM, newline, frontmatter or wikilink normalization (an input BOM is preserved). Empty content is allowed. Default maximum is 1 MiB, configurable up to 4 MiB at the service layer; the independent transport request ceiling must also permit the operation.
+
+Return only mutation status, logical paths, submitted byte count and a strong response ETag when usable. Missing, weak or unchanged ETag after changed content is not exposed as a usable new validator; requiresRead tells the caller to fetch the current version. MOVE always requires a new read at the destination, even if a response ETag is present. No automatically fetched ETag is substituted into a mutation the caller requested against an earlier version.
+
+Network/deadline failures, unexpected status, invalid/oversized response, remote 5xx errors or redirects during a mutation can leave its outcome uncertain. Report OUTCOME_UNCERTAIN and perform no automatic retry or rollback. A caller must inspect current source/destination state and obtain fresh validators before deciding what to do. Preflight read failures are not mutation uncertainty. Explicit conflict results never trigger an unconditional fallback. A provider that ignores conditions or reuses strong ETags for changed representations is unsafe for writes; validate behavior in the private integration phase before using a production vault.
+
+The reusable stateful mock extends the existing loopback fixture with file/folder state, conditional PUT/MOVE and parent constraints. Tests inject concurrent source changes, destination collisions and failures after remote commit.
+
 ## Protocol policy
 
-PROPFIND (bounded Depth 0/1) for metadata/listing, GET for text, PUT with If-None-Match: * for creates or If-Match for updates, MKCOL for directories and MOVE with Overwrite: F. Validate destination and consider source ETag preconditions for MOVE. A successful read does not guarantee a later update is safe. Weak/missing update ETags are rejected unless a separately reviewed safe mechanism is available.
+PROPFIND (bounded Depth 0/1) for metadata/listing, GET for text, PUT with If-None-Match: * for creates or If-Match for updates, MKCOL for directories and MOVE with Overwrite: F. Validate both paths and require a strong source If-Match ETag for MOVE. A successful read does not guarantee a later update is safe. Weak/missing update and source MOVE ETags are rejected unless a separately reviewed safe mechanism is available.
 
 Never follow redirects to arbitrary endpoints; prefer no redirects. Enforce limits on XML and response streams and disallow external entities. Recursive search uses bounded traversal rather than assuming provider-specific WebDAV SEARCH support. No DELETE.
 
