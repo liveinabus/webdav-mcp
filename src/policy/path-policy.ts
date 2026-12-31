@@ -1,6 +1,6 @@
 /** URL construction only: no network, secrets, or host-specific dependencies. */
 export class PathPolicyError extends Error {
-  readonly code: "INVALID_ENDPOINT" | "INVALID_ROOT" | "INVALID_PATH";
+  readonly code: "INVALID_ENDPOINT" | "INVALID_ROOT" | "INVALID_PATH" | "INVALID_HREF";
 
   constructor(code: PathPolicyError["code"]) {
     super(code);
@@ -52,9 +52,9 @@ function rootPath(root: string): string {
   return encodeRelative(withoutEdges, "INVALID_ROOT") + "/";
 }
 
-function endpointUrl(value: string): string {
+function endpointUrl(value: string, maxLength = 4096): string {
   // Validate raw text before WHATWG URL can normalize away dot segments.
-  if (typeof value !== "string" || value.length > 4096 || /[\\\s\x00-\x1f\x7f-\x9f]/u.test(value)) {
+  if (typeof value !== "string" || value.length > maxLength || /[\\\s\x00-\x1f\x7f-\x9f]/u.test(value)) {
     throw new PathPolicyError("INVALID_ENDPOINT");
   }
   const parts = /^https:\/\/([^/?#]+)(\/[^?#]*)?$/i.exec(value);
@@ -92,6 +92,26 @@ export class WebDavPathPolicy {
 
   rootUrl(): string {
     return this.#root;
+  }
+
+  /** Convert an untrusted DAV href into a decoded root-relative path, never a request URL. */
+  relativePathFromHref(href: string): string {
+    try {
+      if (typeof href !== "string" || !href || href.startsWith("//")) {
+        throw new PathPolicyError("INVALID_HREF");
+      }
+      const origin = new URL(this.#root).origin;
+      // endpointUrl validates raw segments before URL normalization and canonicalizes
+      // equivalent encodings. Its trailing slash lets us compare full segment prefixes.
+      const candidate = endpointUrl(href.startsWith("/") ? origin + href : href, 65536);
+      if (!candidate.startsWith(this.#root)) throw new PathPolicyError("INVALID_HREF");
+      if (candidate === this.#root) return "";
+      const relative = candidate.slice(this.#root.length, -1).split("/").map(decodeURIComponent).join("/");
+      if (this.childUrl(relative, true) !== candidate) throw new PathPolicyError("INVALID_HREF");
+      return relative;
+    } catch {
+      throw new PathPolicyError("INVALID_HREF");
+    }
   }
 
   childUrl(relativePath: string, collection = false): string {
