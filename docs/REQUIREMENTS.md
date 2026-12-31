@@ -15,7 +15,7 @@ Enable ordinary ChatGPT conversations, including mobile, to work with the user's
 | create_folder | Create a directory |
 | search_files | Bounded search of file names and supported text contents |
 | get_file_metadata | Retrieve file or folder metadata |
-| move_file | Move within the root, never overwrite the destination |
+| move_file | Move a supported text file within the root only with a current strong source ETag; never overwrite the destination |
 
 No deletion or arbitrary raw HTTP tool. Initially support Markdown and plain text; preserve UTF-8, YAML frontmatter and Obsidian wikilinks.
 
@@ -24,7 +24,7 @@ No deletion or arbitrary raw HTTP tool. Initially support Markdown and plain tex
 1. Require HTTPS, authenticate the caller, restrict outbound calls to a configured trusted endpoint, and prevent path traversal including ambiguous encodings.
 2. Scope operations to an explicitly configured root. Validate both MOVE paths.
 3. Protect credentials using server-side secrets; never return them or include them in logs.
-4. Require conditional writes with ETags where relevant; fail closed when safety cannot be confirmed. Distinguish conflicts from authorization and missing files.
+4. Require conditional writes with ETags where relevant; fail closed when safety cannot be confirmed. Distinguish conflicts from authorization and missing files. Require a current strong ETag for update and move. Never retry or roll back a mutation with an uncertain outcome automatically.
 5. Bound size, request duration, listing depth, response length and search work. Validate UTF-8 and supported file types.
 6. Treat retrieved content as untrusted. Preserve exact content and provide actionable, sanitized errors.
 
