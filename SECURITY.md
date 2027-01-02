@@ -8,7 +8,8 @@ Report vulnerabilities privately using GitHub's **Report a vulnerability** inter
 
 - Credentials are configured in a private deployment secret store, never in MCP arguments, model responses, GitHub files, or public CI.
 - HTTPS only; explicitly trusted WebDAV origin and configured root; no arbitrary outbound URLs or redirects.
-- Authorize the caller, enforce root containment and file limits, and reject ambiguous or unsafe paths.
+- Authorize each tool call using the exact configured verified Site-scoped user ID before credential access or network I/O; enforce root containment and file limits, and reject ambiguous or unsafe paths.
+- The Sites handler relies on the trusted Sites gateway for authenticated identity. Never expose it directly on a public HTTP host that accepts caller-supplied identity headers. Verify the gateway boundary in private integration tests before use.
 - Create with `If-None-Match: *`; update with an explicit strong ETag and `If-Match`, failing closed when safe conditions are unavailable. MOVE requires a strong source ETag and must not overwrite the destination. Uncertain mutations must never be retried or rolled back automatically.
 - Retrieved files are untrusted data. Return sanitized errors and avoid logging sensitive information.
 
