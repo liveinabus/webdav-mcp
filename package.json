@@ -9,12 +9,17 @@
   },
   "scripts": {
     "test": "node --test tests/*.test.ts",
-    "build": "node scripts/build-sites.mjs"
+    "build": "node scripts/build-sites.mjs",
+    "typecheck": "tsc --project tsconfig.json",
+    "check:dependencies": "node scripts/check-dependencies.mjs",
+    "check:build": "node scripts/check-build.mjs"
   },
   "dependencies": {
     "saxes": "6.0.0"
   },
   "devDependencies": {
-    "esbuild": "0.28.2"
+    "@types/node": "24.19.5",
+    "esbuild": "0.28.2",
+    "typescript": "5.9.3"
   }
 }
