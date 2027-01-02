@@ -43,4 +43,4 @@ Keep the existing proof of concept installed and unchanged until the candidate p
 
 CI runs only synthetic tests. Live integration is opt-in, isolated and separately approved. No automatic production deployment from pull requests.
 
-See [WD-007 interim validation results](VALIDATION.md).
+See [WD-007 validation results](VALIDATION.md).
