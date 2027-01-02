@@ -93,7 +93,7 @@ test("missing, wrong or email-only identity denied without reading credential co
   let providerCalls=0,secretReads=0;
   const handler=createSitesMcpHandler(async()=>{providerCalls++;throw Error("must not call");});
   const protectedEnv:SitesEnvironment={WEBDAV_ALLOWED_USER_ID:owner,
-    get WEBDAV_PASSWORD(){secretReads++;throw Error("must not access credentials");}};
+    get WEBDAV_PASSWORD(): never {secretReads++;throw Error("must not access credentials");}};
   error(await call(handler,"read_file",{path:"note.md"},null,protectedEnv),"ACCESS_DENIED");
   error(await call(handler,"read_file",{path:"note.md"},"other",protectedEnv),"ACCESS_DENIED");
   error(await call(handler,"read_file",{path:"note.md"},owner,{}),"ACCESS_DENIED");
