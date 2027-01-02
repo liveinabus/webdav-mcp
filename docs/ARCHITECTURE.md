@@ -1,6 +1,6 @@
 # Architecture
 
-Status: feasibility validated; WebDAV core and MCP adapter implemented. Private hosted integration remains pending.
+Status: feasibility validated; WebDAV core and MCP adapter implemented. Private hosted and kDrive sandbox integration validated; production use remains pending.
 
 ## Components
 
@@ -45,7 +45,7 @@ Every returned href is untrusted: accept an absolute HTTPS URI on the configured
 
 Text reads support .md, .markdown and .txt (case-insensitive); valid UTF-8 only, disallow binary controls. Explicit incompatible MIME or non-UTF-8 charset rejected; absent/generic octet-stream MIME allowed only if content passes text checks. Preserve exact decoded Unicode spelling, BOM, newlines, frontmatter and wikilinks. Return byte size, ETag if valid (weak or absent ETags do not permit writes), and content type. The file-size limit defaults to 1 MiB (configurable up to 4 MiB); transport response limits still apply independently. Retrieved content remains untrusted and is not interpreted as instructions.
 
-The CI workflow installs locked dependencies with npm ci --ignore-scripts before tests. Mock tests validate normal responses, alternate namespaces, optional property failures, malicious XML/hrefs and text validation. The implementation is exposed through the WD-006 adapter below; provider-specific compatibility remains to be verified on a private sandbox.
+The CI workflow installs locked dependencies with npm ci --ignore-scripts before tests. Mock tests validate normal responses, alternate namespaces, optional property failures, malicious XML/hrefs and text validation. The implementation is exposed through the WD-006 adapter below; the initial kDrive sandbox regression passed in WD-007.
  
 ## Conditional file-writing service (WD-004)
 
@@ -115,4 +115,4 @@ Unit tests for policies and service behavior; mock WebDAV HTTP integration tests
 
 ## Pending decisions
 
-Private Sites packaging and publication have been validated; the owner authorization and provider-specific live regression remain pending in WD-007. The separate setup wrapper displays only the verified caller ID and match status on the private Site root; it does not access credentials or WebDAV. It uses no-store responses and rejects non-GET requests. The MCP endpoint remains unchanged. CI/release hardening follows in WD-008. Review before any production use.
+Private Sites packaging, owner authorization, kDrive sandbox regression and independent ChatGPT read/search have been validated in WD-007. Separate unauthorized-account and live concurrent race-injection tests were not performed; see VALIDATION.md. The separate setup wrapper displays only the verified caller ID and match status on the private Site root; it does not access credentials or WebDAV. It uses no-store responses and rejects non-GET requests. The MCP endpoint remains unchanged. CI/release hardening follows in WD-008. Review before any production use.
