@@ -6,7 +6,7 @@ export type TransportErrorCode =
   | "INVALID_CONFIG" | "INVALID_REQUEST" | "REQUEST_TOO_LARGE" | "RESPONSE_TOO_LARGE"
   | "AUTHENTICATION_FAILED" | "ACCESS_DENIED" | "NOT_FOUND" | "CONFLICT"
   | "LOCKED" | "RATE_LIMITED" | "METHOD_UNSUPPORTED" | "REDIRECT_BLOCKED"
-  | "TIMEOUT" | "NETWORK_ERROR" | "UPSTREAM_ERROR" | "UNEXPECTED_STATUS" | "INVALID_RESPONSE";
+  | "TIMEOUT" | "CANCELLED" | "NETWORK_ERROR" | "UPSTREAM_ERROR" | "UNEXPECTED_STATUS" | "INVALID_RESPONSE";
 
 export class TransportError extends Error {
   readonly code: TransportErrorCode;
@@ -37,6 +37,7 @@ export interface DavResponse {
 }
 
 type Method = "GET" | "PROPFIND" | "PUT" | "MKCOL" | "MOVE";
+export interface ReadRequestOptions { signal?: AbortSignal; maxResponseBytes?: number; }
 const encoder = new TextEncoder();
 const PROPERTIES = encoder.encode(
   '<?xml version="1.0" encoding="utf-8"?>' +
@@ -158,15 +159,15 @@ export class WebDavTransport {
     return this.#policy.relativePathFromHref(href);
   }
 
-  propfind(path: string | null, depth: 0 | 1, collection = false): Promise<DavResponse> {
+  propfind(path: string | null, depth: 0 | 1, collection = false, signal?: AbortSignal): Promise<DavResponse> {
     if (depth !== 0 && depth !== 1) throw new TransportError("INVALID_REQUEST");
     return this.#request("PROPFIND",
       path === null ? this.#policy.rootUrl() : this.#policy.childUrl(path, collection),
-      [207], { Depth: String(depth), "Content-Type": "application/xml; charset=utf-8" }, PROPERTIES);
+      [207], { Depth: String(depth), "Content-Type": "application/xml; charset=utf-8" }, PROPERTIES, {signal});
   }
 
-  get(path: string): Promise<DavResponse> {
-    return this.#request("GET", this.#policy.childUrl(path), [200]);
+  get(path: string, options: ReadRequestOptions = {}): Promise<DavResponse> {
+    return this.#request("GET", this.#policy.childUrl(path), [200], {}, undefined, options);
   }
 
   create(path: string, body: Uint8Array): Promise<DavResponse> {
@@ -194,11 +195,18 @@ export class WebDavTransport {
   }
 
   async #request(method: Method, url: string, expected: readonly number[],
-    headers: Record<string, string> = {}, body?: Uint8Array): Promise<DavResponse> {
+    headers: Record<string, string> = {}, body?: Uint8Array, options: ReadRequestOptions = {}): Promise<DavResponse> {
     if (body !== undefined && !(body instanceof Uint8Array)) throw new TransportError("INVALID_REQUEST");
     if (body && body.byteLength > this.#maxRequestBytes) throw new TransportError("REQUEST_TOO_LARGE");
+    const maxResponseBytes = options.maxResponseBytes === undefined ? this.#maxResponseBytes :
+      Math.min(this.#maxResponseBytes, limit(options.maxResponseBytes, this.#maxResponseBytes, 16 * 1024 * 1024));
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), this.#timeoutMs);
+    const external = options.signal;
+    const cancel = () => controller.abort();
+    const abortError = () => new TransportError(external?.aborted ? "CANCELLED" : "TIMEOUT");
+    if (external?.aborted) throw abortError();
+    external?.addEventListener("abort", cancel, {once:true});
+    const timer = setTimeout(cancel, this.#timeoutMs);
     try {
       const response = await this.#fetch(url, {
         method,
@@ -211,7 +219,7 @@ export class WebDavTransport {
       });
       if (controller.signal.aborted) {
         cancelBody(response);
-        throw new TransportError("TIMEOUT");
+        throw abortError();
       }
       if (response.redirected || response.type === "opaqueredirect") {
         cancelBody(response);
@@ -221,8 +229,8 @@ export class WebDavTransport {
         cancelBody(response);
         throw statusError(response.status);
       }
-      const bytes = await readBody(response, this.#maxResponseBytes);
-      if (controller.signal.aborted) throw new TransportError("TIMEOUT");
+      const bytes = await readBody(response, maxResponseBytes);
+      if (controller.signal.aborted) throw abortError();
       const tag = response.headers.get("etag");
       const type = response.headers.get("content-type");
       if (type !== null && (!type || type.length > 512 || /[\x00-\x1f\x7f-\x9f]/u.test(type))) {
@@ -235,12 +243,13 @@ export class WebDavTransport {
         contentType: type,
       };
     } catch (error) {
-      if (controller.signal.aborted) throw new TransportError("TIMEOUT");
+      if (controller.signal.aborted) throw abortError();
       if (error instanceof TransportError) throw error;
       // Never expose request URLs, headers, response text, or fetch exception messages.
       throw new TransportError("NETWORK_ERROR");
     } finally {
       clearTimeout(timer);
+      external?.removeEventListener("abort", cancel);
     }
   }
 }
