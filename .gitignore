@@ -16,3 +16,5 @@ coverage/
 
 # Private deployment identity (do not commit).
 .openai/hosting.json
+
+.ci-build-*/
