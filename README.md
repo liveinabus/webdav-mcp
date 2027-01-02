@@ -2,7 +2,7 @@
 
 A provider-neutral Model Context Protocol server for safely browsing, searching, reading and writing Markdown and text files on WebDAV storage.
 
-**Status:** feasibility validated; WebDAV core and eight-tool Sites-compatible MCP adapter implemented and mock-tested; private hosted integration pending (WD-007). The private proof of concept verified ChatGPT personal plugin integration and conditional WebDAV operations against a dedicated kDrive test directory. This repository contains the public implementation foundation, not the private proof of concept or its configuration.
+**Status:** feasibility validated; WebDAV core and eight-tool Sites-compatible MCP adapter implemented and mock-tested; private hosted validation complete (WD-007), including all eight tools against the approved kDrive sandbox and independent ChatGPT read/search. Production vault access is not enabled. The private proof of concept verified ChatGPT personal plugin integration and conditional WebDAV operations against a dedicated kDrive test directory. This repository contains the public implementation foundation, not the private proof of concept or its configuration.
 
 ## Implemented capabilities
 
@@ -14,7 +14,7 @@ A provider-neutral Model Context Protocol server for safely browsing, searching,
 
 ## Development
 
-Use Node.js 24 or newer. Install locked dependencies with `npm ci --ignore-scripts`, then run `npm test`. Tests use a local mock WebDAV server, never live credentials in public CI.
+Use Node.js 24 or newer. Install locked dependencies with `npm ci --ignore-scripts`, then run `npm test`. Tests use a local mock WebDAV server, never live credentials in public CI. The optional `npm run build` creates a Sites Worker bundle using a private local manifest; see deployment instructions.
 
 - [Requirements](docs/REQUIREMENTS.md)
 - [Architecture](docs/ARCHITECTURE.md)
