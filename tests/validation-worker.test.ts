@@ -3,7 +3,7 @@ import test from "node:test";
 import worker from "../src/hosting/validation-worker.ts";
 const url="https://owner-private.example.invalid/";
 test("setup page requires a verified identity and never reads credentials", async()=>{
- const env={WEBDAV_ALLOWED_USER_ID:"synthetic-owner",get WEBDAV_PASSWORD(){throw Error("must not access")}};
+ const env={WEBDAV_ALLOWED_USER_ID:"synthetic-owner",get WEBDAV_PASSWORD(): never {throw Error("must not access")}};
  assert.equal((await worker.fetch(new Request(url),env)).status,401);
  const response=await worker.fetch(new Request(url,{headers:{"oai-authenticated-user-id":"synthetic-owner"}}),env);
  assert.equal(response.status,200);
