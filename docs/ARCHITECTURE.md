@@ -68,6 +68,29 @@ Network/deadline failures, unexpected status, invalid/oversized response, remote
 
 The reusable stateful mock extends the existing loopback fixture with file/folder state, conditional PUT/MOVE and parent constraints. Tests inject concurrent source changes, destination collisions and failures after remote commit.
 
+## Bounded file search (WD-005)
+
+WebDavSearchService depends only on the read-service interface. It searches a selected logical folder (null means root), traversing Depth 1 listings breadth-first in deterministic path order, with sequential GETs. No database, index, persistent cache, provider SEARCH method or file mutations. The model supplies a literal query (1–256 UTF-16 code units after input validation/trim), mode name/content/both (default both), optional folder, and an optional result cap no greater than the administrator limit. Matching uses NFC normalization and Unicode simple case-insensitive literal matching, not regex syntax, stemming, accent folding or semantic search. Name matches use the basename including extension; both is the union and skips GET if the name already matches. Content hits include only the first match's 1-based line number and an NFC preview of at most 240 UTF-16 code units, not the full note. File reads remain byte-preserving.
+
+Search supports .md/.markdown/.txt only with compatible MIME or unspecified type. Exclude paths with any dot-prefixed segment (including .obsidian, .git, .trash and hidden files) even for an explicit search scope. This is a search exclusion, not a general read/write access policy. Explicit incompatible types and non-text extensions are intentional exclusions. Filename-only matches do not validate content bytes and may refer to oversized files; reading such files still enforces the read policy.
+
+| Limit | Default | Hard ceiling |
+| --- | ---: | ---: |
+| Descendant folder depth (0 = immediate files) | 6 | 20 |
+| Directory requests | 25 | 100 |
+| Directory entries examined | 1,500 | 10,000 |
+| Supported file candidates | 200 | 1,000 |
+| Content GET attempts | 40 | 200 |
+| Per-file content bytes | 1 MiB | 4 MiB |
+| Aggregate content bytes charged | 8 MiB | 32 MiB |
+| Result count | 25 | 100 |
+| Serialized hit characters | 24,000 | 32,000 |
+| Overall search deadline | 15 s | 60 s |
+
+Administrator limits may be lowered; independent transport and read limits still apply. The caller cannot raise admin ceilings. The search deadline aborts in-flight read requests via an AbortSignal linked to the transport deadline; the trusted fetch adapter must honor cancellation. Synchronous work remains bounded by XML, content and entry limits. The byte budget counts successful GET body bytes and conservatively charges the full remaining per-file allowance on failed reads; known oversize files are skipped before requesting. GET permits a lower per-request streaming response cap, preventing stale metadata from bypassing the budget. The byte budget does not count XML metadata or HTTP framing. No additional GETs are issued once read/byte budget is exhausted (name matching may continue).
+
+Return matches, complete, incompleteReasons, statistics and an explicit untrustedData flag. If the scan reaches a limit, finds an unreadable supported file, or a descendant disappears/is inaccessible/too large to list, mark incomplete; result count limit is conservative even if the cap coincides with the last match. Root access failures, unsafe hrefs, malformed XML, authentication failures and unexpected provider errors propagate instead of being disguised as no matches. The result character budget covers serialized hit objects, not fixed response envelope. Search is not a consistent snapshot of a concurrently changing vault. Paths and snippets remain untrusted data; the MCP layer must not treat them as instructions. No automatic follow-up search, pagination or semantic search in this release.
+
 ## Protocol policy
 
 PROPFIND (bounded Depth 0/1) for metadata/listing, GET for text, PUT with If-None-Match: * for creates or If-Match for updates, MKCOL for directories and MOVE with Overwrite: F. Validate both paths and require a strong source If-Match ETag for MOVE. A successful read does not guarantee a later update is safe. Weak/missing update and source MOVE ETags are rejected unless a separately reviewed safe mechanism is available.
