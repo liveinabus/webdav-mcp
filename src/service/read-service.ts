@@ -1,4 +1,4 @@
-import type { WebDavTransport } from "../webdav/transport.ts";
+import { TransportError, type WebDavTransport } from "../webdav/transport.ts";
 import { parseMultistatus, ReadServiceError, type DavEntry } from "../webdav/multistatus.ts";
 import { DEFAULT_MAX_FILE_BYTES, isPlainText, isTextFilePath, validFileLimit, validTextType } from "./text-policy.ts";
 
@@ -30,8 +30,8 @@ export class WebDavReadService {
     }
   }
 
-  async #metadata(path: string | null, depth: 0 | 1, collection: boolean): Promise<FileMetadata[]> {
-    const response = await this.#transport.propfind(path, depth, collection);
+  async #metadata(path: string | null, depth: 0 | 1, collection: boolean, signal?: AbortSignal): Promise<FileMetadata[]> {
+    const response = await this.#transport.propfind(path, depth, collection, signal);
     const result: FileMetadata[] = [];
     const seen = new Set<string>();
     for (const entry of parseMultistatus(response.body)) {
@@ -51,9 +51,9 @@ export class WebDavReadService {
     return entries[0];
   }
 
-  async listFiles(path: string | null = null): Promise<DirectoryListing> {
+  async listFiles(path: string | null = null, signal?: AbortSignal): Promise<DirectoryListing> {
     const target = path ?? "";
-    const all = await this.#metadata(path, 1, true);
+    const all = await this.#metadata(path, 1, true, signal);
     const directory = all.find(entry => entry.path === target);
     if (!directory) throw new ReadServiceError("INVALID_DAV_RESPONSE");
     if (directory.kind !== "folder") throw new ReadServiceError("NOT_DIRECTORY");
@@ -67,12 +67,23 @@ export class WebDavReadService {
     return {directory, entries};
   }
 
-  async readFile(path: string): Promise<TextFile> {
+  async readFile(path: string, options: {signal?: AbortSignal; maxBytes?: number} = {}): Promise<TextFile> {
     if (!isTextFilePath(path)) {
       throw new ReadServiceError("UNSUPPORTED_FILE_TYPE");
     }
-    const response = await this.#transport.get(path);
-    if (response.body.byteLength > this.#maxFileBytes) throw new ReadServiceError("FILE_TOO_LARGE");
+    if (options.maxBytes !== undefined && !validFileLimit(options.maxBytes)) throw new RangeError("INVALID_READ_LIMIT");
+    const cap = Math.min(options.maxBytes ?? this.#maxFileBytes, this.#maxFileBytes);
+    let response;
+    try {
+      response = await this.#transport.get(path, {signal:options.signal,
+        maxResponseBytes:options.maxBytes === undefined ? undefined : cap});
+    } catch (error) {
+      if (options.maxBytes !== undefined && error instanceof TransportError && error.code === "RESPONSE_TOO_LARGE") {
+        throw new ReadServiceError("FILE_TOO_LARGE");
+      }
+      throw error;
+    }
+    if (response.body.byteLength > cap) throw new ReadServiceError("FILE_TOO_LARGE");
     if (!validTextType(response.contentType)) throw new ReadServiceError("UNSUPPORTED_FILE_TYPE");
     try {
       // ignoreBOM:true retains any UTF-8 BOM, and fatal prevents replacement characters.
