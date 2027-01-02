@@ -86,7 +86,7 @@ test("create/update use distinct mandatory conditions; mock refuses duplicate an
 test("MKCOL and MOVE target the configured root and prohibit destination overwrite", async t => {
   const f = await fixture(t, (req, res) => {
     if (req.method === "MKCOL") res.writeHead(201).end();
-    else if (req.headers.destination?.endsWith("/exists.md")) res.writeHead(412).end();
+    else if (typeof req.headers.destination === "string" && req.headers.destination.endsWith("/exists.md")) res.writeHead(412).end();
     else res.writeHead(201).end();
   });
   await f.client.createFolder("Research");
