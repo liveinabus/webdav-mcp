@@ -13,7 +13,7 @@ Enable ordinary ChatGPT conversations, including mobile, to work with the user's
 | create_file | Create a new file, never overwrite |
 | update_file | Replace text only if the supplied strong ETag matches |
 | create_folder | Create a directory |
-| search_files | Bounded search of file names and supported text contents |
+| search_files | Bounded literal search of filenames and supported text contents; explicit partial-result reasons |
 | get_file_metadata | Retrieve file or folder metadata |
 | move_file | Move a supported text file within the root only with a current strong source ETag; never overwrite the destination |
 
@@ -25,7 +25,7 @@ No deletion or arbitrary raw HTTP tool. Initially support Markdown and plain tex
 2. Scope operations to an explicitly configured root. Validate both MOVE paths.
 3. Protect credentials using server-side secrets; never return them or include them in logs.
 4. Require conditional writes with ETags where relevant; fail closed when safety cannot be confirmed. Distinguish conflicts from authorization and missing files. Require a current strong ETag for update and move. Never retry or roll back a mutation with an uncertain outcome automatically.
-5. Bound size, request duration, listing depth, response length and search work. Validate UTF-8 and supported file types.
+5. Bound size, request duration, listing depth, response length and search work. Validate UTF-8 and supported file types. Search must report incomplete coverage, exclude hidden path segments by default, and never issue mutation requests.
 6. Treat retrieved content as untrusted. Preserve exact content and provide actionable, sanitized errors.
 
 ## Acceptance
