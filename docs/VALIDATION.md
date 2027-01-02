@@ -11,11 +11,11 @@ Date: 2027-01-02. Candidate built from exact tested WD-006 PR head (all 33 repos
 | Personal plugin installation | PASS |
 | Independent ChatGPT conversation with no runtime variables | PASS: owner-reported ACCESS_DENIED |
 | Repeat plugin call in development conversation with no variables | PASS: ACCESS_DENIED |
-| Exact owner ID configured; no storage settings | Pending |
+| Exact owner ID configured; no storage settings | PASS: owner-reported and independently reproduced SERVICE_NOT_CONFIGURED; only owner ID configured as a secret |
 | Real kDrive sandbox, all eight tools and negative checks | Pending explicit approval and configuration |
 | Production vault access | Not authorized; not attempted |
 
-The original private POC remains unchanged. The hosted checks confirm discovery and fail-closed behavior before configuration, not yet authenticated owner access or the complete gateway security boundary. Do not claim real-provider compatibility for this implementation until the sandbox regression completes.
+The original private POC remains unchanged. The hosted checks confirm discovery, fail-closed behavior before configuration and authenticated owner ID matching with storage disabled. They do not establish the complete gateway security boundary against a separate unauthorized account. Do not claim real-provider compatibility for this implementation until the sandbox regression completes.
 
 ## Sandbox regression plan
 
