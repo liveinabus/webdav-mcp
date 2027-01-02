@@ -204,7 +204,7 @@ test("read exact UTF-8 with BOM, CRLF, frontmatter, wikilinks and ETag",async t=
   assert.equal(f.requests[0].path,root+"Ideas/note.MD");
 });
 test("read absent MIME or generic binary MIME only when valid UTF-8 text",async()=>{
-  for(const headers of [{}, {"Content-Type":"application/octet-stream"}, {"Content-Type":"text/plain; charset=\"utf-8\""}]){
+  for(const headers of [{}, {"Content-Type":"application/octet-stream"}, {"Content-Type":"text/plain; charset=\"utf-8\""}] as HeadersInit[]){
     const service=new WebDavReadService(new WebDavTransport(base,async()=>new Response(utf8("hello"),{headers})));
     assert.equal((await service.readFile("note.txt")).content,"hello");
   }
