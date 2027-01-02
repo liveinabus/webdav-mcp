@@ -24,7 +24,7 @@ Use placeholders in examples. Real credentials and private endpoint details must
 
 1. Register a separate owner-only Sites project; do not modify the working POC.
 2. Copy `.openai/hosting.example.json` to the ignored `.openai/hosting.json` locally and replace the placeholder with the actual private project ID. Never commit that file to public GitHub.
-3. Run `npm ci --ignore-scripts`, `npm test` and `npm run build`. The pinned esbuild dev dependency creates the Worker ESM and copies the manifest to dist.
+3. Run the checks in [CI policy](CI.md), then `npm run build`. The pinned esbuild dev dependency creates the Worker ESM and copies the manifest to dist.
 4. Use the supported Sites source/publishing workflow to package and publish privately. Confirm MCP capability, plugin installation and visibility. Do not copy secret values into the source or bundle.
 5. Before enabling WebDAV, use an independent ChatGPT conversation to call list_files and confirm ACCESS_DENIED. Open the private Site setup page (GET /) while signed in; copy the displayed Site-scoped user ID to the private WEBDAV_ALLOWED_USER_ID runtime setting. It does not expose credentials or call WebDAV.
 6. Redeploy after environment changes. With only owner identity configured, list_files should return SERVICE_NOT_CONFIGURED, confirming that identity matched without enabling storage. Verify that missing or incorrect identity fails closed. Never accept caller-supplied identity in arguments.
@@ -41,6 +41,6 @@ Keep the existing proof of concept installed and unchanged until the candidate p
 3. Dedicated provider sandbox passes read/write and conflict tests.
 4. Repository owner approves any production vault connection.
 
-CI runs only synthetic tests. Live integration is opt-in, isolated and separately approved. No automatic production deployment from pull requests.
+CI runs only synthetic tests, including a synthetic Worker build and dependency checks; real Site settings are never needed. Live integration is opt-in, isolated and separately approved. No automatic production deployment from pull requests.
 
 See [WD-007 validation results](VALIDATION.md).

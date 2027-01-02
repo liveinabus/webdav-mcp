@@ -14,7 +14,7 @@ A provider-neutral Model Context Protocol server for safely browsing, searching,
 
 ## Development
 
-Use Node.js 24 or newer. Install locked dependencies with `npm ci --ignore-scripts`, then run `npm test`. Tests use a local mock WebDAV server, never live credentials in public CI. The optional `npm run build` creates a Sites Worker bundle using a private local manifest; see deployment instructions.
+Use Node.js 24 or newer. Install locked dependencies with `npm ci --ignore-scripts`, then run `npm run check:dependencies`, `npm run typecheck`, `npm test`, `npm run check:build` and `npm audit --audit-level=high`. Tests use a local mock WebDAV server, never live credentials in public CI. The optional `npm run build` creates a Sites Worker bundle using a private local manifest; see deployment instructions.
 
 - [Requirements](docs/REQUIREMENTS.md)
 - [Architecture](docs/ARCHITECTURE.md)
@@ -22,5 +22,6 @@ Use Node.js 24 or newer. Install locked dependencies with `npm ci --ignore-scrip
 - [Feasibility results](docs/FEASIBILITY.md)
 - [Contributor and agent workflow](AGENTS.md)
 - [Security policy](SECURITY.md)
+- [CI and supply-chain policy](docs/CI.md)
 
 Licensed under the [MIT License](LICENSE).

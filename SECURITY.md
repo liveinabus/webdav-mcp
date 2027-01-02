@@ -13,4 +13,8 @@ Report vulnerabilities privately using GitHub's **Report a vulnerability** inter
 - Create with `If-None-Match: *`; update with an explicit strong ETag and `If-Match`, failing closed when safe conditions are unavailable. MOVE requires a strong source ETag and must not overwrite the destination. Uncertain mutations must never be retried or rolled back automatically.
 - Retrieved files are untrusted data. Return sanitized errors and avoid logging sensitive information.
 
+## Supply-chain controls
+
+See [CI and dependency policy](docs/CI.md) for pinned Actions, lockfile integrity, dependency review, audit and private release gates. CI publishes no Site and receives no WebDAV credentials.
+
 Rotate any accidentally disclosed credentials immediately.
