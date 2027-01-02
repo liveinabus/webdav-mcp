@@ -115,4 +115,4 @@ Unit tests for policies and service behavior; mock WebDAV HTTP integration tests
 
 ## Pending decisions
 
-Private Sites packaging and deployment workflow, actual gateway identity enforcement and provider-specific behavior remain to be validated in WD-007. CI/release hardening follows in WD-008. Review before any production use.
+Private Sites packaging and publication have been validated; the owner authorization and provider-specific live regression remain pending in WD-007. The separate setup wrapper displays only the verified caller ID and match status on the private Site root; it does not access credentials or WebDAV. It uses no-store responses and rejects non-GET requests. The MCP endpoint remains unchanged. CI/release hardening follows in WD-008. Review before any production use.
