@@ -2,7 +2,7 @@
 
 A provider-neutral Model Context Protocol server for safely browsing, searching, reading and writing Markdown and text files on WebDAV storage.
 
-**Status:** feasibility validated; read and conditional-write WebDAV core under development; no installable MCP release yet. The private proof of concept verified ChatGPT personal plugin integration and conditional WebDAV operations against a dedicated kDrive test directory. This repository contains the public implementation foundation, not the private proof of concept or its configuration.
+**Status:** feasibility validated; read, conditional-write and bounded-search WebDAV core implemented; no installable MCP release yet. The private proof of concept verified ChatGPT personal plugin integration and conditional WebDAV operations against a dedicated kDrive test directory. This repository contains the public implementation foundation, not the private proof of concept or its configuration.
 
 ## Planned capabilities
 
