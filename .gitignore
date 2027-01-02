@@ -13,3 +13,6 @@ coverage/
 *.log
 .wrangler/
 .DS_Store
+
+# Private deployment identity (do not commit).
+.openai/hosting.json
