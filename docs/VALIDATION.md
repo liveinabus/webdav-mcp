@@ -13,10 +13,10 @@ Date: 2027-01-02. Candidate built from exact tested WD-006 PR head (all 33 repos
 | Repeat plugin call in development conversation with no variables | PASS: ACCESS_DENIED |
 | Exact owner ID configured; no storage settings | PASS: owner-reported and independently reproduced SERVICE_NOT_CONFIGURED; only owner ID configured as a secret |
 | Real kDrive sandbox, all eight tools and negative checks | PASS: owner explicitly approved, live tested through the deployed candidate |
-| Independent Android conversation, configured sandbox read/search | Pending owner confirmation |
+| Independent Android conversation, configured sandbox read/search | PASS: owner reported list, read and search all ok: true, isError: false |
 | Production vault access | Not authorized; not attempted |
 
-The original private POC remains unchanged. The hosted checks confirm discovery, fail-closed behavior before configuration and authenticated owner ID matching with storage disabled. They do not establish the complete gateway security boundary against a separate unauthorized account. The live sandbox regression passed for the operations below; independent mobile read/search remains a release gate.
+The original private POC remains unchanged. The hosted checks confirm discovery, fail-closed behavior before configuration and authenticated owner ID matching with storage disabled. They do not establish the complete gateway security boundary against a separate unauthorized account. The live sandbox regression and independent conversation read/search gate both passed.
 
 ## Sandbox regression procedure
 
@@ -47,4 +47,8 @@ Date: 2027-01-02. Explicit owner approval received before accessing kDrive. Comp
 
 The provider did not return usable ETags in successful mutation responses. The adapter correctly requested a fresh read rather than guessing a validator. Stale update/MOVE rejection exercises the service preflight; concurrent provider-level race handling is covered by mock tests and the separately reported Phase 0D provider conditional checks, not by a new live race injection here. No deletion, automatic retry, production changes or external note instructions executed. Synthetic test artifacts left in the sandbox for independent read/search verification. The prior POC is unchanged. No actual account identifiers, endpoints, paths, credentials or ETags in this record.
 
-Remaining: independent Android positive read/search, review and owner-approved merge. Production root configuration remains a separate explicit decision.
+## Independent conversation validation
+
+Owner reported the new validation plugin successfully listed the test folder, read the renamed Markdown note and searched the folder, with all three operations returning ok: true and isError: false. No files were created, modified, moved or deleted in that independent conversation; the old POC was not used. This is owner-reported evidence, not a separate automated run from this development session.
+
+Remaining: review, owner-approved merge and WD-008 release hardening. Production root configuration remains a separate explicit decision.
