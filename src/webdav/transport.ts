@@ -68,8 +68,12 @@ export function isValidEtag(value: unknown): value is string {
     !/[\r\n]/u.test(value);
 }
 
+export function isStrongEtag(value: unknown): value is string {
+  return isValidEtag(value) && !value.startsWith("W/");
+}
+
 function strongEtag(value: string): string {
-  if (!isValidEtag(value) || value.startsWith("W/")) {
+  if (!isStrongEtag(value)) {
     throw new TransportError("INVALID_REQUEST");
   }
   return value;
@@ -146,6 +150,10 @@ export class WebDavTransport {
     this.#maxResponseBytes = limit(config.maxResponseBytes, 4 * 1024 * 1024, 16 * 1024 * 1024);
   }
 
+  validateChildPath(path: string): void {
+    this.#policy.childUrl(path);
+  }
+
   relativePathFromHref(href: string): string {
     return this.#policy.relativePathFromHref(href);
   }
@@ -177,12 +185,11 @@ export class WebDavTransport {
     return this.#request("MKCOL", this.#policy.childUrl(path, true), [201]);
   }
 
-  move(source: string, destination: string, sourceEtag?: string): Promise<DavResponse> {
+  move(source: string, destination: string, sourceEtag: string): Promise<DavResponse> {
     const from = this.#policy.childUrl(source);
     const to = this.#policy.childUrl(destination);
     if (from === to) throw new TransportError("INVALID_REQUEST");
-    const headers: Record<string, string> = { Destination: to, Overwrite: "F" };
-    if (sourceEtag !== undefined) headers["If-Match"] = strongEtag(sourceEtag);
+    const headers: Record<string, string> = { Destination: to, Overwrite: "F", "If-Match": strongEtag(sourceEtag) };
     return this.#request("MOVE", from, [201], headers);
   }
 
