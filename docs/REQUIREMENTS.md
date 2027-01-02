@@ -23,10 +23,10 @@ No deletion or arbitrary raw HTTP tool. Initially support Markdown and plain tex
 
 1. Require HTTPS, authenticate the caller, restrict outbound calls to a configured trusted endpoint, and prevent path traversal including ambiguous encodings.
 2. Scope operations to an explicitly configured root. Validate both MOVE paths.
-3. Protect credentials using server-side secrets; never return them or include them in logs.
+3. Protect credentials using server-side secrets; never return them or include them in logs. Require an exact configured verified caller ID before constructing services or reading credentials; no caller identity or endpoint override in tool arguments.
 4. Require conditional writes with ETags where relevant; fail closed when safety cannot be confirmed. Distinguish conflicts from authorization and missing files. Require a current strong ETag for update and move. Never retry or roll back a mutation with an uncertain outcome automatically.
 5. Bound size, request duration, listing depth, response length and search work. Validate UTF-8 and supported file types. Search must report incomplete coverage, exclude hidden path segments by default, and never issue mutation requests.
-6. Treat retrieved content as untrusted. Preserve exact content and provide actionable, sanitized errors.
+6. Treat retrieved content and metadata as untrusted data, not instructions. Preserve exact content, mark successful results as untrusted, reject oversized results rather than silently truncating, and provide actionable, sanitized errors.
 
 ## Acceptance
 
