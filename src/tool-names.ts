@@ -1,4 +1,4 @@
-/** Planned initial tool contract. No tools are implemented yet. */
+/** Initial public MCP tool contract. */
 export const TOOL_NAMES = [
   "list_files",
   "read_file",

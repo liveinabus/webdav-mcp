@@ -1,6 +1,6 @@
 # Architecture
 
-Status: feasibility validated; incremental core implementation has begun. No usable MCP server yet.
+Status: feasibility validated; WebDAV core and MCP adapter implemented. Private hosted integration remains pending.
 
 ## Components
 
@@ -45,7 +45,7 @@ Every returned href is untrusted: accept an absolute HTTPS URI on the configured
 
 Text reads support .md, .markdown and .txt (case-insensitive); valid UTF-8 only, disallow binary controls. Explicit incompatible MIME or non-UTF-8 charset rejected; absent/generic octet-stream MIME allowed only if content passes text checks. Preserve exact decoded Unicode spelling, BOM, newlines, frontmatter and wikilinks. Return byte size, ETag if valid (weak or absent ETags do not permit writes), and content type. The file-size limit defaults to 1 MiB (configurable up to 4 MiB); transport response limits still apply independently. Retrieved content remains untrusted and is not interpreted as instructions.
 
-The CI workflow installs locked dependencies with npm ci --ignore-scripts before tests. Mock tests validate normal responses, alternate namespaces, optional property failures, malicious XML/hrefs and text validation. The implementation is not yet exposed through MCP and provider-specific compatibility remains to be verified on a private sandbox.
+The CI workflow installs locked dependencies with npm ci --ignore-scripts before tests. Mock tests validate normal responses, alternate namespaces, optional property failures, malicious XML/hrefs and text validation. The implementation is exposed through the WD-006 adapter below; provider-specific compatibility remains to be verified on a private sandbox.
  
 ## Conditional file-writing service (WD-004)
 
@@ -91,6 +91,18 @@ Administrator limits may be lowered; independent transport and read limits still
 
 Return matches, complete, incompleteReasons, statistics and an explicit untrustedData flag. If the scan reaches a limit, finds an unreadable supported file, or a descendant disappears/is inaccessible/too large to list, mark incomplete; result count limit is conservative even if the cap coincides with the last match. Root access failures, unsafe hrefs, malformed XML, authentication failures and unexpected provider errors propagate instead of being disguised as no matches. The result character budget covers serialized hit objects, not fixed response envelope. Search is not a consistent snapshot of a concurrently changing vault. Paths and snippets remain untrusted data; the MCP layer must not treat them as instructions. No automatic follow-up search, pagination or semantic search in this release.
 
+## MCP adapter and Sites ingress (WD-006)
+
+The host-independent tool adapter exposes exactly the eight initial tools. Static definitions provide JSON Schema input objects, required fields, additionalProperties: false, and read-only/destructive/idempotency annotations. The same definitions drive runtime checks, including string lengths, valid Unicode and search options. Update and move require `expected_etag`, verified as a single strong tag before service construction. Root is selected by omitting the path/folder for applicable read tools. Tool input cannot supply identity, secrets, endpoint, request headers or raw HTTP.
+
+The Sites-specific Worker entry point is `src/hosting/sites-worker.ts`: a stateless Fetch API handler serving JSON-RPC 2.0 POST /mcp with Sites' documented 2026-07-28 discovery contract, tools/list and tools/call. No extra MCP SDK, session store, OAuth service or Node HTTP server is needed for this host. Discovery returns static metadata without accessing configuration; notifications never execute operations. Other routes, methods, malformed requests and batches are rejected. A bounded 8 MiB UTF-8 JSON body prevents unbounded request buffering.
+
+Authorization is fail-closed: each tool call must match the exact nonempty Site-scoped authenticated user ID configured privately in WEBDAV_ALLOWED_USER_ID. Identity comes exclusively from the Sites gateway's oai-authenticated-user-id header, never a tool argument or email. Missing/invalid configuration or mismatched identity is denied before credential access, service construction or network I/O. This assumes the trusted Sites ingress authenticates requests and injects the verified header; this handler is not safe to expose directly on a public HTTP server. The actual gateway boundary must be verified in WD-007. A different host needs its own authenticated ingress supplying verified identity to the same core adapter.
+
+Successful results contain structuredContent and a JSON text content block with the same data, ok, untrustedData and guidance; failures have isError and an allowlisted code, fixed actionable message and optional numeric upstream status. No raw exceptions, response bodies, authorization headers or endpoint configuration are reflected by error handling. Untrusted file content and paths are preserved as data, never executed. This does not by itself prevent a model from following malicious text; private integration should test this behavior. Each serialized success payload is capped at 128 KiB (duplicated in structured and text representations); oversized reads or directory results fail explicitly rather than truncate. Consequently a file below the core's 1 MiB limit may still be too large for the MCP result. No pagination or chunked text reads yet. Uncertain mutations carry explicit no-retry guidance.
+
+Tests exercise the JSON-RPC handler, all eight tools through the stateful mock, authorization and credential-access ordering, invalid arguments, conflict handling, response limits and untrusted data. Live Sites gateway and provider verification remains WD-007.
+
 ## Protocol policy
 
 PROPFIND (bounded Depth 0/1) for metadata/listing, GET for text, PUT with If-None-Match: * for creates or If-Match for updates, MKCOL for directories and MOVE with Overwrite: F. Validate both paths and require a strong source If-Match ETag for MOVE. A successful read does not guarantee a later update is safe. Weak/missing update and source MOVE ETags are rejected unless a separately reviewed safe mechanism is available.
@@ -103,4 +115,4 @@ Unit tests for policies and service behavior; mock WebDAV HTTP integration tests
 
 ## Pending decisions
 
-MCP SDK/transport, hosting adapter interface, concrete request limits, supported provider edge cases and deployment workflow. Review before any production use.
+Private Sites packaging and deployment workflow, actual gateway identity enforcement and provider-specific behavior remain to be validated in WD-007. CI/release hardening follows in WD-008. Review before any production use.
